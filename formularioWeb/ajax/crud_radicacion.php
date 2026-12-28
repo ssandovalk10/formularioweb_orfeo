@@ -26,15 +26,6 @@ if (!defined('ARGO_API_KEY')) {
     define('ARGO_API_KEY', 'orfeo-iuipc');
 }
 
-/* Carga opcional del modelo local (usado solo por acciones aún no migradas) */
-$rutaModelo = __DIR__ . '/../models/RadicacionWeb.class.php';
-if (file_exists($rutaModelo)) {
-    require_once $rutaModelo;
-    $modelo = new RadicacionWeb();
-} else {
-    $modelo = null;
-}
-
 /* Inicializar respuesta (patrón TRD) */
 $response = [];
 $response["error"] = false;
@@ -50,34 +41,7 @@ if (isset($_GET['accion']) && $_GET['accion'] !== "") {
 }
 
 try {
-    // =============================================
-    // VALIDAR CAPTCHA (solo para acción 'crear')
-    // =============================================
-    if (isset($accion) && $accion === 'crear') {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
-        $captchaIngresado = trim($_POST['captcha'] ?? '');
-        $captchaEsperado = $_SESSION['captcha_formulario']['code'] ?? '';
-        
-        // Limpiar captcha de la sesión (uso único)
-        unset($_SESSION['captcha_formulario']);
-        
-        if (empty($captchaIngresado)) {
-            throw new Exception("Debe ingresar el código de verificación");
-        }
-        
-        if (strcasecmp($captchaIngresado, $captchaEsperado) !== 0) {
-            throw new Exception(
-                'El código de verificación es incorrecto. Intente nuevamente.' .
-                '<br><br>' .
-                '<i class="fas fa-info-circle me-2 text-primary" style="font-size: 1.1rem;"></i> ' .
-                'Si no puede leer el código o le da error, haga clic en el botón ' .
-                '<i class="fas fa-sync-alt text-primary" style="font-size: 1rem;"></i> ' .
-                'para generar uno nuevo'
-            );
-        }
-    }
+    // Captcha deshabilitado temporalmente (datos de reCAPTCHA pendientes)
 
     switch ($accion) {
         /* =============================================
@@ -128,210 +92,11 @@ try {
          * ============================================= */
 
         case 'crear':
-            if ($modelo === null) {
-                throw new Exception("La acción 'crear' está pendiente de migrar a los endpoints REST");
-            }
-
-            // Validar que sea petición POST
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                 throw new Exception("Método no permitido. Use POST.");
             }
 
-            // Capturar datos del formulario
-            $datos = $_POST;
-
-            // Detectar modo anónimo
-            $esAnonimo = isset($datos['anonimo']) && $datos['anonimo'] === '1';
-
-            // =============================================
-            // VALIDACIONES Y SANITIZACIÓN
-            // =============================================
-
-            // Tipo de identificación
-            $tipoIdentificacion = isset($datos['tipoIdentificacion']) ? (int)$datos['tipoIdentificacion'] : -1;
-
-            if ($esAnonimo) {
-                // Modo anónimo: valores por defecto
-                $datos['tipoIdentificacion'] = 0;
-                $datos['numeroIdentificacion'] = '';
-                $datos['nombre'] = 'Peticionario';
-                $datos['apellidos'] = 'Anonimo';
-                $datos['nomRemDes'] = 'Peticionario Anonimo';
-            } else {
-                // Modo identificado: sanitizar número de identificación
-                if (isset($datos['numeroIdentificacion'])) {
-                    $numeroIdentLimpio = preg_replace('/[^a-zA-Z0-9\-]/', '', trim($datos['numeroIdentificacion']));
-                    if (empty($numeroIdentLimpio)) {
-                        throw new Exception("El número de identificación es inválido o está vacío");
-                    }
-                    $datos['numeroIdentificacion'] = $numeroIdentLimpio;
-                }
-
-                // Determinar sgd_dir_nomremdes según tipo de identificación
-                $nombre = trim($datos['nombre'] ?? '');
-                $apellidos = trim($datos['apellidos'] ?? '');
-
-                if ($tipoIdentificacion >= 4) {
-                    // Tipos 4, 5 (NIT, etc.): sgd_dir_nomremdes = solo razón social (nombre)
-                    $datos['nomRemDes'] = $nombre;
-                } else {
-                    // Tipos 0, 1, 2, 3: sgd_dir_nomremdes = nombre + apellidos
-                    $datos['nomRemDes'] = $nombre . ' ' . $apellidos;
-                }
-            }
-
-            // Validar campos de ubicación (país, departamento, municipio)
-            $pais = isset($datos['pais']) ? (int)$datos['pais'] : -1;
-            $departamento = isset($datos['departamento']) ? (int)$datos['departamento'] : -1;
-            $municipio = isset($datos['municipio']) ? (int)$datos['municipio'] : -1;
-
-            if ($pais === -1) {
-                throw new Exception("Debe seleccionar un país");
-            }
-            if ($departamento === -1) {
-                throw new Exception("Debe seleccionar un departamento");
-            }
-            if ($municipio === -1) {
-                throw new Exception("Debe seleccionar un municipio");
-            }
-
-            // Obtener datos del modelo (consultas)
-            $parametros = $modelo->getParametrosOrfeo();
-            $depeRadica = $parametros['VENTANILLA_RADICA_DEP'];
-            $numeroRadicado = $modelo->generarNumeroRadicado($depeRadica);
-            $codigoVerificacion = $modelo->generarCodigoVerificacion();
-            $nombreTipoTramite = $modelo->getNombreTipoTemaOrfeo((int)$datos['tipoDocumento']);
-
-            // Construir metadatos
-            $metaDatos = json_encode([
-                "Contenido" => "Radicacion Web",
-                "Tipo solicitud" => $nombreTipoTramite
-            ], JSON_UNESCAPED_UNICODE);
-
-            // =============================================
-            // PREPARAR ARCHIVOS SUBIDOS
-            // =============================================
-
-            // Procesar archivos subidos ($_FILES)
-            $archivos = [];
-            if (isset($_FILES['archivos']) && !empty($_FILES['archivos']['name'][0])) {
-                for ($i = 0; $i < count($_FILES['archivos']['name']); $i++) {
-                    if ($_FILES['archivos']['error'][$i] === UPLOAD_ERR_OK) {
-                        $archivos[] = [
-                            'nombre'   => $_FILES['archivos']['name'][$i],
-                            'tmp_name' => $_FILES['archivos']['tmp_name'][$i],
-                            'size'     => $_FILES['archivos']['size'][$i],
-                            'type'     => $_FILES['archivos']['type'][$i],
-                            'error'    => $_FILES['archivos']['error'][$i]
-                        ];
-                    }
-                }
-            }
-            $cantidadAnexos = count($archivos);
-
-            // =============================================
-            // ORGANIZAR DATOS PARA CADA TABLA
-            // =============================================
-
-            // 1. Radicado
-            $paramsRadicado = organizarDatosRadicado(
-                $datos, $parametros, $numeroRadicado, $codigoVerificacion, $metaDatos, $cantidadAnexos
-            );
-
-            // 2. Historial de eventos
-            $paramsHistorial = organizarDatosHistorial(
-                $parametros, $numeroRadicado
-            );
-
-            // 3. Ciudadano: verificar existencia y preparar INSERT o UPDATE
-            if ($esAnonimo) {
-                // Modo anónimo: siempre INSERT (no buscar ciudadano existente)
-                $codigoCiudadanoExistente = 0;
-                $paramsCiudadano = organizarDatosCiudadano($datos);
-                $accionCiudadano = 'insert';
-            } else {
-                // Modo identificado: verificar si el ciudadano ya existe
-                $numeroIdent = trim($datos['numeroIdentificacion'] ?? '');
-                $codigoCiudadanoExistente = $modelo->validarExisteCiudadano($numeroIdent);
-
-                if ($codigoCiudadanoExistente > 0) {
-                    // Ciudadano existe → preparar UPDATE
-                    $paramsCiudadano = organizarDatosUpdateCiudadano($datos, $codigoCiudadanoExistente);
-                    $accionCiudadano = 'update';
-                } else {
-                    // Ciudadano no existe → preparar INSERT
-                    $paramsCiudadano = organizarDatosCiudadano($datos);
-                    $accionCiudadano = 'insert';
-                }
-            }
-
-            // 4. Dirección del remitente (siempre se almacena, con datos disponibles)
-            $paramsDireccion = organizarDatosDireccion($datos, $numeroRadicado);
-
-            // Datos para generar PDF de imagen principal
-            $datosPdf = [
-                'nombre'      => $datos['nombre'] ?? '',
-                'apellidos'   => $datos['apellidos'] ?? '',
-                'asunto'      => $datos['asunto'] ?? '',
-                'descripcion' => $datos['descripcion'] ?? '',
-                'esAnonimo'   => $esAnonimo
-            ];
-
-            // =============================================
-            // INSERTAR EN TRANSACCIÓN (radicado + historial + ciudadano + dirección + archivos)
-            // =============================================
-
-            $resultado = $modelo->insert(
-                $paramsRadicado,
-                $paramsHistorial,
-                $paramsCiudadano,
-                $paramsDireccion,
-                $accionCiudadano,
-                $codigoCiudadanoExistente,
-                $datosPdf,
-                $archivos
-            );
-
-            if (isset($resultado['error'])) {
-                throw new Exception($resultado['error']);
-            }
-
-            $response["radicado"] = $numeroRadicado;
-            $response["codigoVerificacion"] = $codigoVerificacion;
-            $response["fecha"] = date('Y-m-d H:i:s');
-
-            // =============================================
-            // ENVÍO DE CORREO DE CONFIRMACIÓN
-            // =============================================
-            $correoCiudadano = trim($datos['correo'] ?? '');
-            if (!empty($correoCiudadano)) {
-                // Construir nombre del peticionario
-                if ($esAnonimo) {
-                    $nombrePeticionario = "Peticionario Anonimo";
-                } else {
-                    $nombre = trim($datos['nombre'] ?? '');
-                    $apellidos = trim($datos['apellidos'] ?? '');
-                    $nombrePeticionario = trim($nombre . ' ' . $apellidos);
-                }
-
-                // Enviar correo (no falla la radicación si hay error)
-                $resultadoCorreo = $modelo->envioEmailUsuario(
-                    $correoCiudadano,
-                    $numeroRadicado,
-                    $codigoVerificacion,
-                    trim($datos['asunto'] ?? ''),
-                    $response["fecha"],
-                    $nombrePeticionario
-                );
-
-                // Si hubo error, agregar alerta a la respuesta
-                if (isset($resultadoCorreo['error'])) {
-                    error_log("Error enviando correo para radicado $numeroRadicado: " . $resultadoCorreo['error']);
-                    $response["alertaCorreo"] = "No fue posible enviar la confirmacion al correo "
-                        . $correoCiudadano
-                        . ". Su radicado sigue siendo valido.";
-                }
-            }
+            $response = enviarRadicacionAEndpoint();
             break;
 
         case 'consultar':
@@ -621,7 +386,7 @@ function obtenerParametrosInicialesDesdeEndpoint(): array {
     $datos = llamarArgo('GET', '/ventanillaWeb/api/getParamsTerceros');
 
     return [
-        'tipoIdentificacion' => mapearMapaATextoValor($datos['tipoPersona'] ?? []),
+        'tipoPersona' => mapearMapaATextoValor($datos['tipoPersona'] ?? []),
         'medioRespuesta'     => mapearFilasATextoValor($datos['medioRespuesta'] ?? [], 'codigo_medio', 'nombre_medio', 'descripcion_medio'),
         'tipoDocumento'      => mapearFilasATextoValor($datos['tipoDocumento'] ?? [], 'tdid_codi', 'tdid_desc'),
         'genero'             => mapearMapaATextoValor($datos['genero'] ?? []),
@@ -718,239 +483,92 @@ function obtenerMunicipiosDesdeEndpoint(int $idPais, int $dptoCodi): array {
     return mapearFilasATextoValor($datos, 'muni_codi', 'muni_nomb');
 }
 
-/* =============================================
- * FUNCIONES AUXILIARES
- * ============================================= */
-
 /**
- * Organiza datos para INSERT en tabla radicado.
- * Retorna array posicional con los 35 valores para placeholders.
+ * Reenvía la radicación al endpoint REST ventanillaWeb/api/radicar de new-argo
+ * usando multipart/form-data (campos + archivos) y autenticación Bearer.
  *
- * @param array $datos Datos del formulario ($_POST)
- * @param array $parametros Parámetros de Orfeo
- * @param string $numeroRadicado Número de radicado generado
- * @param string $codigoVerificacion Código de verificación generado
- * @param string $metaDatos JSON de metadatos
- * @return array Array posicional
+ * @return array Respuesta del endpoint (formato esperado por el frontend)
  */
-function organizarDatosRadicado(array $datos, array $parametros, string $numeroRadicado, string $codigoVerificacion, string $metaDatos, int $cantidadAnexos): array {
-    $fechaOficial = date('d') . "/" . date('m') . "/" . date('Y');
+function enviarRadicacionAEndpoint(): array {
+    $campos = $_POST;
+    unset($campos['accion'], $campos['csrf_token']);
 
-    return [
-        $numeroRadicado,                        // radi_nume_radi
-        0,                                      // tdoc_codi
-        3,                                      // mrec_codi
-        0,                                      // eesp_codi
-        $fechaOficial,                          // radi_fech_ofic
-        'COLOMBIA',                             // radi_pais
-        (int)$datos['municipio'],               // muni_codi
-        0,                                      // carp_codi
-        (int)$datos['departamento'],            // dpto_codi
-        1,                                      // radi_nume_hoja
-        0,                                      // radi_nume_folio
-        $cantidadAnexos . ' Anexos',                   // radi_desc_anex
-        null,                                   // radi_path
-        $parametros['VENTANILLA_ASIGNA_US'],    // radi_usua_actu
-        $parametros['VENTANILLA_ASIGNA_DEP'],   // radi_depe_actu
-        trim($datos['asunto']),                 // ra_asun
-        $parametros['VENTANILLA_RADICA_DEP'],   // radi_depe_radi
-        $parametros['VENTANILLA_RADICA_US'],    // radi_usua_radi
-        1,                                      // codi_nivel
-        1,                                      // flag_nivel
-        0,                                      // carp_per
-        0,                                      // radi_leido
-        1,                                      // radi_tipo_deri
-        0,                                      // sgd_fld_codigo
-        0,                                      // sgd_apli_codi
-        0,                                      // sgd_ttr_codigo
-        0,                                      // sgd_spub_codigo
-        (int)$datos['tipoDocumento'],           // sgd_tma_codigo
-        $codigoVerificacion,                    // sgd_rad_codigoverificacion
-        $parametros['VENTANILLA_ASIGNA_DEP'],   // depe_codi
-        2,                                      // sgd_trad_codigo
-        (int)$datos['medioRespuesta'],          // codigo_medio
-        0,                                      // codigo_tipo_poblacion
-        $metaDatos                              // meta_datos
-    ];
-}
+    $postFields = [];
+    foreach ($campos as $k => $v) {
+        if (is_array($v)) {
+            continue;
+        }
+        $postFields[$k] = $v;
+    }
 
-/**
- * Organiza datos para INSERT en tabla hist_eventos.
- * Retorna array posicional con los 10 valores para placeholders.
- *
- * @param array $parametros Parámetros de Orfeo
- * @param string $numeroRadicado Número de radicado generado
- * @return array Array posicional
- */
-function organizarDatosHistorial(array $parametros, string $numeroRadicado): array {
-    return [
-        $parametros['VENTANILLA_RADICA_DEP'],   // depe_codi
-        $parametros['VENTANILLA_RADICA_US'],    // usua_codi
-        $numeroRadicado,                        // radi_nume_radi
-        'Radicación desde Página Web',          // hist_obse
-        $parametros['VENTANILLA_RADICA_US'],    // usua_codi_dest
-        '8888',                                 // usua_doc
-        2,                                      // sgd_ttr_codigo
-        '8888',                                 // hist_doc_dest
-        $parametros['VENTANILLA_RADICA_DEP']    // depe_codi_dest
-    ];
-}
+    // Adjuntar archivos (archivos[0], archivos[1], ...)
+    if (!empty($_FILES['archivos']['name'])) {
+        $nombres = $_FILES['archivos']['name'];
+        if (is_array($nombres)) {
+            foreach ($nombres as $i => $nombre) {
+                $error = $_FILES['archivos']['error'][$i] ?? UPLOAD_ERR_NO_FILE;
+                if ($error === UPLOAD_ERR_OK && $nombre !== '') {
+                    $postFields['archivos[' . $i . ']'] = new CURLFile(
+                        $_FILES['archivos']['tmp_name'][$i],
+                        $_FILES['archivos']['type'][$i] ?: 'application/octet-stream',
+                        $nombre
+                    );
+                }
+            }
+        } else {
+            $error = $_FILES['archivos']['error'] ?? UPLOAD_ERR_NO_FILE;
+            if ($error === UPLOAD_ERR_OK && $nombres !== '') {
+                $postFields['archivos[0]'] = new CURLFile(
+                    $_FILES['archivos']['tmp_name'],
+                    $_FILES['archivos']['type'] ?: 'application/octet-stream',
+                    $nombres
+                );
+            }
+        }
+    }
 
-/**
- * Organiza datos para INSERT en tabla sgd_ciu_ciudadano.
- * Retorna array posicional COMPLETO con los 17 valores para placeholders.
- * El placeholder en posición 1 (sgd_ciu_codigo) es reemplazado por el modelo.
- *
- * @param array $datos Datos del formulario ($_POST)
- * @return array Array posicional de 17 elementos
- */
-function organizarDatosCiudadano(array $datos): array {
-    $nombre = trim($datos['nombre'] ?? '');
-    $apellidos = trim($datos['apellidos'] ?? '');
-    $numeroIdent = trim($datos['numeroIdentificacion'] ?? '');
-    $direccion = trim($datos['direccion'] ?? '');
-    $correo = trim($datos['correo'] ?? '');
-    $telefonoMovil = trim($datos['telefonoMovil'] ?? '');
-    $telefonoFijo = trim($datos['telefonoFijo'] ?? '');
-    $tipoIdentificacion = (int)($datos['tipoIdentificacion'] ?? 0);
+    $ejecutar = function (string $token) use ($postFields): array {
+        $ch = curl_init(obtenerBaseArgoActiva() . '/ventanillaWeb/api/radicar');
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $postFields,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => [
+                'Authorization: Bearer ' . $token,
+                'Accept: application/json'
+            ],
+            CURLOPT_TIMEOUT        => 120,
+            CURLOPT_CONNECTTIMEOUT => 10
+        ]);
 
-    // Concatenar teléfonos si ambos están diligenciados
-    $telefono = concatenarTelefonos($telefonoMovil, $telefonoFijo);
+        $body      = curl_exec($ch);
+        $httpCode  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $errorCurl = curl_error($ch);
+        curl_close($ch);
 
-    return [
-        $tipoIdentificacion,// tdid_codi
-        null,               // sgd_ciu_codigo (placeholder - modelo reemplaza con consecutivo)
-        $nombre,            // sgd_ciu_nombre
-        $direccion,         // sgd_ciu_direccion
-        $apellidos,         // sgd_ciu_apell1
-        null,               // sgd_ciu_apell2
-        $telefono,          // sgd_ciu_telefono
-        $correo,            // sgd_ciu_email
-        (int)$datos['municipio'],               // muni_codi
-        (int)$datos['departamento'],            // dpto_codi
-        $numeroIdent,       // sgd_ciu_cedula
-        1,                  // id_cont
-        (int)$datos['pais'],                    // id_pais
-        null,               // relacionado
-        null,               // sgd_ciu_creador
-        null                // sgd_ciu_fecha
-    ];
-}
+        return [
+            'httpCode' => $httpCode,
+            'body'     => $body,
+            'error'    => $errorCurl
+        ];
+    };
 
-/**
- * Organiza datos para UPDATE en tabla sgd_ciu_ciudadano.
- * Retorna array posicional con los 14 valores actualizables.
- * NO incluye sgd_ciu_cedula (identificador).
- *
- * @param array $datos Datos del formulario ($_POST)
- * @param int $codigoCiudadano Código del ciudadano existente
- * @return array Array posicional de 14 elementos
- */
-function organizarDatosUpdateCiudadano(array $datos, int $codigoCiudadano): array {
-    $nombre = trim($datos['nombre'] ?? '');
-    $apellidos = trim($datos['apellidos'] ?? '');
-    $direccion = trim($datos['direccion'] ?? '');
-    $correo = trim($datos['correo'] ?? '');
-    $telefonoMovil = trim($datos['telefonoMovil'] ?? '');
-    $telefonoFijo = trim($datos['telefonoFijo'] ?? '');
-    $tipoIdentificacion = (int)($datos['tipoIdentificacion'] ?? 0);
+    $respuesta = $ejecutar(obtenerTokenArgo());
+    if ($respuesta['httpCode'] === 401) {
+        $respuesta = $ejecutar(obtenerTokenArgo(true));
+    }
 
-    // Concatenar teléfonos si ambos están diligenciados
-    $telefono = concatenarTelefonos($telefonoMovil, $telefonoFijo);
+    if ($respuesta['error']) {
+        return ['error' => true, 'message' => 'Error al conectar con el servicio de radicación: ' . $respuesta['error']];
+    }
+    if ($respuesta['httpCode'] !== 200) {
+        return ['error' => true, 'message' => 'El servicio de radicación respondió con HTTP ' . $respuesta['httpCode']];
+    }
 
-    return [
-        $tipoIdentificacion,// tdid_codi
-        $nombre,            // sgd_ciu_nombre
-        $direccion,         // sgd_ciu_direccion
-        $apellidos,         // sgd_ciu_apell1
-        null,               // sgd_ciu_apell2
-        $telefono,          // sgd_ciu_telefono
-        $correo,            // sgd_ciu_email
-        (int)$datos['municipio'],               // muni_codi
-        (int)$datos['departamento'],            // dpto_codi
-        1,                  // id_cont
-        (int)$datos['pais'],                    // id_pais
-        null,               // relacionado
-        null                // sgd_ciu_creador
-        // sgd_ciu_fecha = NULL es literal en el SQL (sin placeholder)
-    ];
-}
+    $datos = json_decode($respuesta['body'], true);
+    if (!is_array($datos)) {
+        return ['error' => true, 'message' => 'Respuesta inválida del servicio de radicación'];
+    }
 
-/**
- * Organiza datos para INSERT en tabla sgd_dir_drecciones.
- * Retorna array posicional COMPLETO con los 35 valores para placeholders.
- * El placeholder en posición 0 (sgd_dir_codigo) es reemplazado por el modelo con la secuencia.
- * El placeholder en posición 3 (sgd_ciu_codigo) es reemplazado por el modelo con el código del ciudadano.
- *
- * @param array $datos Datos del formulario ($_POST)
- * @param string $numeroRadicado Número de radicado generado
- * @return array Array posicional de 35 elementos
- */
-function organizarDatosDireccion(array $datos, string $numeroRadicado): array {
-    $nombre = trim($datos['nombre'] ?? '');
-    $apellidos = trim($datos['apellidos'] ?? '');
-    $numeroIdent = trim($datos['numeroIdentificacion'] ?? '');
-    $direccion = trim($datos['direccion'] ?? '');
-    $correo = trim($datos['correo'] ?? '');
-    $telefonoMovil = trim($datos['telefonoMovil'] ?? '');
-    $telefonoFijo = trim($datos['telefonoFijo'] ?? '');
-    $tipoIdentificacion = (int)($datos['tipoIdentificacion'] ?? 0);
-    $nomRemDes = $datos['nomRemDes'] ?? ($nombre . ' ' . $apellidos);
-
-    // Concatenar teléfonos si ambos están diligenciados
-    $telefono = concatenarTelefonos($telefonoMovil, $telefonoFijo);
-
-    return [
-        null,               // sgd_dir_codigo (placeholder - modelo reemplaza con secuencia)
-        1,                  // sgd_dir_tipo (remitente)
-        0,                  // sgd_oem_codigo
-        0,                  // sgd_ciu_codigo (placeholder - modelo reemplaza con código ciudadano)
-        $numeroRadicado,    // radi_nume_radi
-        0,                  // sgd_esp_codi
-        (int)$datos['municipio'],               // muni_codi
-        (int)$datos['departamento'],            // dpto_codi
-        $direccion,         // sgd_dir_direccion
-        $telefono,          // sgd_dir_telefono
-        $correo,            // sgd_dir_mail
-        0,                  // sgd_sec_codigo
-        null,               // sgd_temporal_nombre
-        null,               // anex_codigo
-        null,               // sgd_anex_codigo
-        $nombre,            // sgd_dir_nombre
-        null,               // sgd_doc_fun
-        $nomRemDes,         // sgd_dir_nomremdes
-        1,                  // sgd_trd_codigo
-        $tipoIdentificacion,// sgd_dir_tdoc
-        $numeroIdent,       // sgd_dir_doc
-        (int)$datos['pais'],                    // id_pais
-        1,                  // id_cont
-        null,               // id_tercero
-        null,               // id_contacto
-        null,               // departamento_id
-        null,               // ciudad_id
-        null,               // sender_id
-        null,               // target_id
-        null,               // area_sender_id
-        null,               // area_target_id
-        $apellidos,         // sgd_dir_apellido
-        0,                  // sgd_dir_enviado
-        null,               // meta_datos
-        2                   // sgd_dir_tipo_sol
-    ];
-}
-
-/**
- * Concatena teléfonos móvil y fijo si ambos están diligenciados.
- * Si solo uno está diligenciado, retorna ese.
- * Si ambos están vacíos, retorna cadena vacía.
- *
- * @param string $movil Teléfono móvil
- * @param string $fijo Teléfono fijo
- * @return string Teléfono concatenado o vacío
- */
-function concatenarTelefonos(string $movil, string $fijo): string {
-    $telefonos = array_filter([$movil, $fijo], function($t) {
-        return !empty($t);
-    });
-    return implode(' - ', $telefonos);
+    return $datos;
 }

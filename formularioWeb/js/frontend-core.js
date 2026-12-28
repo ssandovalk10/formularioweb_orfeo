@@ -16,7 +16,6 @@ $(function () {
     var archivosCargados = [];
     var PESO_MAXIMO_TOTAL = 20 * 1024 * 1024; // 20 MB
     var csrfToken = '';
-    var TIPOS_CON_APELLIDOS = [0, 1, 2, 3, 6, 7]; // CC, CE, Pasaporte, Tarjeta de Identidad, Permiso Protección Personal, Otros
 
     // ============================================
     // CACHE DE ELEMENTOS
@@ -241,7 +240,7 @@ $(function () {
         var $filasAnonimo = $('#rowNombre, #rowIdentificacion, #rowTelefonos');
 
         // Campos que pierden required y se limpian en modo anónimo
-        var $camposRequeridosAnonimo = $('#campo_nombre, #campo_apellidos, #campo_tipoIdentificacion, #campo_numeroIdentificacion');
+        var $camposRequeridosAnonimo = $('#campo_nombre, #campo_apellidos, #campo_tipoPersona, #campo_tipoIdentificacion, #campo_numeroIdentificacion');
 
         // Campos de contacto que dependen del medio de respuesta
         var $campoCorreo = $('#campo_correo');
@@ -274,13 +273,26 @@ $(function () {
                 $filasAnonimo.removeClass('oculto');
             }
 
-            // Quitar/agregar required en campos personales y limpiar valores
+            // Quitar/agregar required, limpiar y deshabilitar campos personales
             $camposRequeridosAnonimo.each(function () {
                 $(this).prop('required', !esAnonimo);
                 if (esAnonimo) {
-                    $(this).val('').removeClass('is-valid is-invalid');
+                    if ($(this).is('select')) {
+                        $(this).val('-1');
+                    } else {
+                        $(this).val('');
+                    }
+                    $(this).removeClass('is-valid is-invalid').removeAttr('aria-invalid');
+                    $(this).prop('disabled', true);
+                } else if (this.id !== 'campo_tipoIdentificacion') {
+                    $(this).prop('disabled', false);
                 }
             });
+
+            // Recalcular tipo de identificación según tipo de persona al salir de anónimo
+            if (!esAnonimo) {
+                $('#campo_tipoPersona').trigger('change');
+            }
 
             // Recalcular campos de contacto segun modo y medio de respuesta
             var $rowCorreo = $('#rowCorreo');
@@ -418,67 +430,58 @@ $(function () {
     }
 
     // ============================================
-    // CAMPO APELLIDOS SEGÚN TIPO DE IDENTIFICACIÓN
+    // CAMPO APELLIDOS SEGÚN TIPO DE PERSONA
     // ============================================
     function configurarCampoApellidos() {
-        var $tipoIdentificacion = $('#campo_tipoIdentificacion');
+        var $tipoPersona = $('#campo_tipoPersona');
         var $campoApellidos = $('#campo_apellidos');
         var $campoNombre = $('#campo_nombre');
         var $labelNombres = $('#labelNombres');
         var $apellidosRequerido = $('.apellidos-requerido');
 
-        $tipoIdentificacion.on('change', function () {
-            var tipoIdent = parseInt($(this).val());
+        function aplicarEstadoApellidos() {
             var esAnonimo = $('#chkAnonimo').is(':checked');
-
-            // No aplicar lógica si es anónimo
             if (esAnonimo) {
                 return;
             }
 
-            // Verificar si el tipo de identificación requiere apellidos
-            if (TIPOS_CON_APELLIDOS.indexOf(tipoIdent) !== -1) {
-                // Tipos 0, 1, 2, 3, 6, 7: Apellidos obligatorio, label "Nombres"
-                $campoApellidos.prop('readonly', false).prop('required', true);
-                $apellidosRequerido.css('display', 'inline');
-                $labelNombres.text('Nombres');
-                $campoNombre.attr('placeholder', 'Ingrese sus nombres');
-                $campoNombre.attr('data-error', 'Debe ingresar los nombres');
-            } else {
-                // Tipos 4, 5 (NIT, etc.): Apellidos readonly, label "Razón social"
+            var tipoPersona = parseInt($tipoPersona.val());
+
+            if (tipoPersona === 1) {
+                // Persona jurídica: razón social (sin apellidos)
                 $campoApellidos.prop('readonly', true).prop('required', false).val('').removeClass('is-valid is-invalid');
                 $apellidosRequerido.css('display', 'none');
                 $labelNombres.text('Razón social');
                 $campoNombre.attr('placeholder', 'Ingrese la razón social');
                 $campoNombre.attr('data-error', 'Debe ingresar la razón social');
+            } else {
+                // Persona natural (o sin selección)
+                $campoApellidos.prop('readonly', false).prop('required', true);
+                $apellidosRequerido.css('display', 'inline');
+                $labelNombres.text('Nombres');
+                $campoNombre.attr('placeholder', 'Ingrese sus nombres');
+                $campoNombre.attr('data-error', 'Debe ingresar los nombres');
             }
-        });
-
-        // Inicializar estado al cargar la página
-        var tipoIdentInicial = parseInt($tipoIdentificacion.val());
-        if (!isNaN(tipoIdentInicial) && TIPOS_CON_APELLIDOS.indexOf(tipoIdentInicial) !== -1) {
-            $campoApellidos.prop('readonly', false).prop('required', true);
-            $apellidosRequerido.css('display', 'inline');
-        } else if (!isNaN(tipoIdentInicial)) {
-            $campoApellidos.prop('readonly', true).prop('required', false);
-            $apellidosRequerido.css('display', 'none');
         }
+
+        $tipoPersona.on('change', aplicarEstadoApellidos);
+        aplicarEstadoApellidos();
     }
 
     // ============================================
-    // CAMPO GÉNERO SEGÚN TIPO DE IDENTIFICACIÓN
+    // CAMPO GÉNERO SEGÚN TIPO DE PERSONA
     // ============================================
     function configurarCampoGenero() {
-        var $tipoIdentificacion = $('#campo_tipoIdentificacion');
+        var $tipoPersona = $('#campo_tipoPersona');
         var $chkAnonimo = $('#chkAnonimo');
         var $colGenero = $('#colGenero');
         var $campoGenero = $('#campo_genero');
 
         function actualizarGenero() {
             var esAnonimo = $chkAnonimo.is(':checked');
-            var tipoIdent = parseInt($tipoIdentificacion.val());
+            var tipoPersona = parseInt($tipoPersona.val());
             // Género solo aplica para persona Natural (0) y en modo identificado
-            var mostrar = !esAnonimo && tipoIdent === 0;
+            var mostrar = !esAnonimo && tipoPersona === 0;
 
             if (mostrar) {
                 $colGenero.removeClass('d-none');
@@ -494,7 +497,7 @@ $(function () {
             }
         }
 
-        $tipoIdentificacion.on('change', actualizarGenero);
+        $tipoPersona.on('change', actualizarGenero);
         $chkAnonimo.on('change', actualizarGenero);
         actualizarGenero();
     }

@@ -385,15 +385,24 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                     </div>
                                 </div>
 
-                                <!-- Tipo de Identificación, Número y Género -->
+                                <!-- Fila 1: Tipo de persona, Tipo de identificación y Número de identificación -->
                                 <div class="row mb-3 row-campo-anonimo" id="rowIdentificacion">
+                                    <div class="col-12 col-md-4">
+                                        <label for="campo_tipoPersona" class="form-label fw-semibold">
+                                            Tipo de persona <span class="text-danger">*</span>
+                                        </label>
+                                        <select class="form-select" id="campo_tipoPersona" name="tipoPersona"
+                                                required tabindex="1" data-error="Debe seleccionar un tipo de persona">
+                                            <option value="-1">Seleccione...</option>
+                                        </select>
+                                        <div class="invalid-feedback" id="error_tipoPersona"></div>
+                                    </div>
                                     <div class="col-12 col-md-4">
                                         <label for="campo_tipoIdentificacion" class="form-label fw-semibold">
                                             Tipo de identificación <span class="text-danger">*</span>
                                         </label>
-                                        <select class="form-select" id="campo_tipoIdentificacion" name="tipoIdentificacion"
-                                                required tabindex="1" data-error="Debe seleccionar un tipo de identificación"
-                                                data-carga-select="tiposIdentificacion">
+                                        <select class="form-select" id="campo_tipoIdentificacion" name="tipoDocumento"
+                                                required tabindex="2" data-error="Debe seleccionar un tipo de identificación" disabled>
                                             <option value="-1">Seleccione...</option>
                                         </select>
                                         <div class="invalid-feedback" id="error_tipoIdentificacion"></div>
@@ -403,27 +412,17 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Número de identificación <span class="text-danger">*</span>
                                         </label>
                                         <input type="text" class="form-control" id="campo_numeroIdentificacion" name="numeroIdentificacion"
-                                               maxlength="20" required tabindex="2"
+                                               maxlength="20" required tabindex="3"
                                                pattern="[a-zA-Z0-9\-]+"
                                                data-error="El número de identificación solo puede contener letras, números y guiones"
                                                placeholder="Ingrese su número de documento">
                                         <div class="invalid-feedback" id="error_numeroIdentificacion"></div>
                                     </div>
-                                    <div class="col-12 col-md-4 d-none" id="colGenero">
-                                        <label for="campo_genero" class="form-label fw-semibold">
-                                            Género <span class="text-danger">*</span>
-                                        </label>
-                                        <select class="form-select" id="campo_genero" name="genero"
-                                                tabindex="3" data-error="Debe seleccionar un género" disabled>
-                                            <option value="-1">Seleccione...</option>
-                                        </select>
-                                        <div class="invalid-feedback" id="error_genero"></div>
-                                    </div>
                                 </div>
 
-                                <!-- Nombres y Apellidos / Razón Social -->
+                                <!-- Fila 2: Nombres, Apellidos y Género -->
                                 <div class="row mb-3 row-campo-anonimo" id="rowNombre">
-                                    <div class="col-12 col-md-6">
+                                    <div class="col-12 col-md-4">
                                         <label for="campo_nombre" class="form-label fw-semibold">
                                             <span id="labelNombres">Nombres</span> <span class="text-danger">*</span>
                                         </label>
@@ -433,7 +432,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                                placeholder="Ingrese sus nombres">
                                         <div class="invalid-feedback" id="error_nombre"></div>
                                     </div>
-                                    <div class="col-12 col-md-6">
+                                    <div class="col-12 col-md-4">
                                         <label for="campo_apellidos" class="form-label fw-semibold">
                                             Apellidos <span class="text-danger apellidos-requerido">*</span>
                                         </label>
@@ -442,6 +441,16 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                                data-error="Debe ingresar los apellidos"
                                                placeholder="Ingrese sus apellidos">
                                         <div class="invalid-feedback" id="error_apellidos"></div>
+                                    </div>
+                                    <div class="col-12 col-md-4 d-none" id="colGenero">
+                                        <label for="campo_genero" class="form-label fw-semibold">
+                                            Género <span class="text-danger">*</span>
+                                        </label>
+                                        <select class="form-select" id="campo_genero" name="genero"
+                                                tabindex="6" data-error="Debe seleccionar un género" disabled>
+                                            <option value="-1">Seleccione...</option>
+                                        </select>
+                                        <div class="invalid-feedback" id="error_genero"></div>
                                     </div>
                                 </div>
 
@@ -452,7 +461,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Medio de respuesta <span class="text-danger">*</span>
                                         </label>
                                         <select class="form-select" id="campo_medioRespuesta" name="medioRespuesta"
-                                                required tabindex="6" data-error="Debe seleccionar un medio de respuesta"
+                                                required tabindex="7" data-error="Debe seleccionar un medio de respuesta"
                                                 data-carga-select="mediosRespuesta">
                                             <option value="-1">Seleccione...</option>
                                         </select>
@@ -467,7 +476,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Correo electrónico <span class="text-danger correo-requerido">*</span>
                                         </label>
                                         <input type="email" class="form-control" id="campo_correo" name="correo"
-                                               maxlength="100" tabindex="7"
+                                               maxlength="100" tabindex="8"
                                                data-error="Ingrese un correo electrónico válido"
                                                placeholder="ejemplo@correo.com">
                                         <div class="invalid-feedback" id="error_correo"></div>
@@ -478,7 +487,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Confirmar correo electrónico <span class="text-danger correo-requerido">*</span>
                                         </label>
                                         <input type="email" class="form-control" id="campo_confirmarCorreo" name="confirmarCorreo"
-                                               maxlength="100" tabindex="8"
+                                               maxlength="100" tabindex="9"
                                                data-error="Los correos electrónicos no coinciden"
                                                data-match="#campo_correo"
                                                placeholder="Repita su correo electrónico">
@@ -493,7 +502,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Teléfono fijo
                                         </label>
                                         <input type="tel" class="form-control" id="campo_telefonoFijo" name="telefonoFijo"
-                                               maxlength="10" tabindex="9"
+                                               maxlength="10" tabindex="10"
                                                placeholder="Ej: 6011234567">
                                         <div class="invalid-feedback" id="error_telefonoFijo"></div>
                                     </div>
@@ -502,7 +511,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Teléfono móvil
                                         </label>
                                         <input type="tel" class="form-control" id="campo_telefonoMovil" name="telefonoMovil"
-                                               maxlength="10" tabindex="10"
+                                               maxlength="10" tabindex="11"
                                                placeholder="Ej: 3001234567">
                                         <div class="invalid-feedback" id="error_telefonoMovil"></div>
                                     </div>
@@ -515,7 +524,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Dirección <span class="text-danger direccion-requerido">*</span>
                                         </label>
                                         <input type="text" class="form-control" id="campo_direccion" name="direccion"
-                                               maxlength="150" tabindex="11"
+                                               maxlength="150" tabindex="12"
                                                data-error="Debe ingresar su dirección"
                                                placeholder="Ej: Carrera 7 # 40-62 Sur">
                                         <div class="invalid-feedback" id="error_direccion"></div>
@@ -575,8 +584,8 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                         <label for="campo_tipoDocumento" class="form-label fw-semibold">
                                             Categoría <span class="text-danger">*</span>
                                         </label>
-                                        <select class="form-select" id="campo_tipoDocumento" name="tipoDocumento"
-                                                required tabindex="12" data-error="Debe seleccionar una categoría"
+                                        <select class="form-select" id="campo_tipoDocumento" name="categoria"
+                                                required tabindex="13" data-error="Debe seleccionar una categoría"
                                                 data-carga-select="categorias">
                                             <option value="-1">Seleccione...</option>
                                         </select>
@@ -587,7 +596,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Fecha y Hora de Vencimiento
                                         </label>
                                         <input type="text" class="form-control" id="campo_fechaVencimiento" name="fechaVencimiento"
-                                               readonly tabindex="13" placeholder="YYYY-MM-DD HH:MM:SS"
+                                               readonly tabindex="14" placeholder="YYYY-MM-DD HH:MM:SS"
                                                data-error="Debe ingresar una fecha y hora de vencimiento válida">
                                         <div class="invalid-feedback" id="error_fechaVencimiento"></div>
                                     </div>
@@ -596,7 +605,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Observaciones
                                         </label>
                                         <textarea class="form-control" id="campo_observaciones" name="observaciones"
-                                                  rows="2" tabindex="14" maxlength="150"
+                                                  rows="2" tabindex="15" maxlength="150"
                                                   placeholder="Ingrese observaciones adicionales (opcional)"></textarea>
                                         <div class="invalid-feedback" id="error_observaciones"></div>
                                     </div>
@@ -618,7 +627,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                                 Motivación <span class="text-danger">*</span>
                                             </label>
                                             <select class="form-select" id="campo_motivacion" name="motivacion"
-                                                    tabindex="17" disabled
+                                                    tabindex="18" disabled
                                                     data-error="Debe seleccionar una motivación">
                                                 <option value="-1">Seleccione...</option>
                                             </select>
@@ -630,12 +639,12 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             </label>
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="radio" name="competencia"
-                                                       id="campo_competencia_si" value="Si" tabindex="18" checked disabled>
+                                                       id="campo_competencia_si" value="Si" tabindex="19" checked disabled>
                                                 <label class="form-check-label" for="campo_competencia_si">Sí</label>
                                             </div>
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="radio" name="competencia"
-                                                       id="campo_competencia_no" value="No" tabindex="18" disabled>
+                                                       id="campo_competencia_no" value="No" tabindex="19" disabled>
                                                 <label class="form-check-label" for="campo_competencia_no">No</label>
                                             </div>
                                         </div>
@@ -646,7 +655,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                                 Tipo de petición <span class="text-danger">*</span>
                                             </label>
                                             <select class="form-select" id="campo_tipoPeticion" name="tipoPeticion"
-                                                    tabindex="19" disabled
+                                                    tabindex="20" disabled
                                                     data-error="Debe seleccionar un tipo de petición">
                                                 <option value="-1">Seleccione...</option>
                                             </select>
@@ -657,7 +666,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                                 Tipo de peticionario <span class="text-danger">*</span>
                                             </label>
                                             <select class="form-select" id="campo_tipoPeticionario" name="tipoPeticionario"
-                                                    tabindex="20" disabled
+                                                    tabindex="21" disabled
                                                     data-error="Debe seleccionar un tipo de peticionario">
                                                 <option value="-1">Seleccione...</option>
                                             </select>
@@ -673,7 +682,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Asunto <span class="text-danger">*</span>
                                         </label>
                                         <input type="text" class="form-control" id="campo_asunto" name="asunto"
-                                               maxlength="200" required tabindex="15"
+                                               maxlength="200" required tabindex="16"
                                                data-error="Debe ingresar el asunto de la petición"
                                                placeholder="Describa brevemente el asunto de su petición">
                                         <div class="invalid-feedback" id="error_asunto"></div>
@@ -687,7 +696,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Descripción de la petición <span class="text-danger">*</span>
                                         </label>
                                         <textarea class="form-control" id="campo_descripcion" name="descripcion"
-                                                  rows="6" required tabindex="16"
+                                                  rows="6" required tabindex="17"
                                                   data-error="Debe ingresar la descripción de la petición"
                                                   placeholder="Describa detalladamente su petición, queja, reclamo, sugerencia o denuncia..."></textarea>
                                         <div class="invalid-feedback" id="error_descripcion"></div>
@@ -731,7 +740,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             </label>
                                             <input type="file" class="d-none" id="campo_archivos" name="archivos[]" multiple
                                                 accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.rtf,.xml,.json,.html,.htm,.jpg,.jpeg,.png,.gif,.bmp,.webp,.svg,.tiff,.tif,.ico,.mp3,.wav,.ogg,.mp4,.avi,.mov,.wmv,.mkv,.webm,.zip,.rar,.7z,.tar,.gz"
-                                                tabindex="21">
+                                                tabindex="22">
                                         </div>
 
                                         <!-- Lista de archivos cargados -->
@@ -765,7 +774,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                     <div class="col-md-6">
                                         <div class="form-check pt-2">
                                             <input class="form-check-input" type="checkbox" id="chkTerminos" name="terminos"
-                                                   required tabindex="22" data-error="Debe aceptar los términos y condiciones">
+                                                   required tabindex="23" data-error="Debe aceptar los términos y condiciones">
                                             <label class="form-check-label fw-semibold" for="chkTerminos">
                                                 Acepto la <a href="https://iuipc.edu.co/transparencia-terminos-y-condiciones-politica-de-privacidad-y-tratamiento-de-datos-personales" target="_blank">Política de Tratamiento de Datos Personales</a>
                                                 <span class="text-danger">*</span>
@@ -802,7 +811,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             <input type="text" id="campo_captcha" name="captcha"
                                                 class="form-control flex-grow-1" maxlength="10"
                                                 placeholder="Escriba el código de la imagen"
-                                                autocomplete="off" tabindex="23"
+                                                autocomplete="off" tabindex="24"
                                                 data-error="Debe ingresar el código de verificación"
                                                 aria-describedby="error_captcha">
                                         </div>
@@ -814,7 +823,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                 <div class="row">
                                     <div class="col-12 text-center">
                                         <button type="submit" class="btn btn-primary btn-lg px-5 py-3 fw-bold"
-                                                id="btnEnviar" tabindex="24" disabled>
+                                                id="btnEnviar" tabindex="25" disabled>
                                             <i class="fas fa-paper-plane me-2"></i>
                                             Enviar Petición
                                         </button>

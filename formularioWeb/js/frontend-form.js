@@ -15,6 +15,7 @@ $(function () {
     var $dropZone = $('#dropZone');
     var $inputArchivos = $('#campo_archivos');
     var $btnEnviar = $('#btnEnviar');
+    var tiposDocumentoCache = [];
 
     // ============================================
     // CARGA DE ARCHIVOS
@@ -248,6 +249,7 @@ $(function () {
             .removeClass('is-valid is-invalid').removeAttr('aria-invalid');
 
         // Resetear sección de Petición y advertencia legal
+        $('#campo_tipoPersona').trigger('change');
         $('#campo_tipoDocumento').trigger('change');
         $('#advertenciaLegal').addClass('d-none');
 
@@ -305,7 +307,7 @@ $(function () {
     // ============================================
     function cargarSelects() {
         var urlAjax = 'ajax/crud_radicacion.php';
-        var selectsCargando = ['campo_tipoIdentificacion', 'campo_medioRespuesta', 'campo_pais'];
+        var selectsCargando = ['campo_tipoPersona', 'campo_medioRespuesta', 'campo_pais'];
 
         $.each(selectsCargando, function (i, selectId) {
             $('#' + selectId).prop('disabled', true);
@@ -319,7 +321,13 @@ $(function () {
             data: { accion: 'obtenerParametrosIniciales' },
             success: function (resp) {
                 if (resp && !resp.error && resp.data) {
-                    poblarSelect('campo_tipoIdentificacion', resp.data.tipoIdentificacion, 'Seleccione...');
+                    // Tipo de persona: excluir "Anónima" (se controla con el switch de anónimo)
+                    var tipoPersona = $.grep(resp.data.tipoPersona || [], function (item) {
+                        return String(item.VALUE) !== '2';
+                    });
+                    poblarSelect('campo_tipoPersona', tipoPersona, 'Seleccione...');
+                    tiposDocumentoCache = resp.data.tipoDocumento || [];
+                    $('#campo_tipoPersona').trigger('change');
                     poblarSelect('campo_medioRespuesta', resp.data.medioRespuesta, 'Seleccione...');
                     poblarSelect('campo_genero', resp.data.genero, 'Seleccione...');
                     poblarSelect('campo_pais', resp.data.paises, 'Seleccione un país', 170);
@@ -341,6 +349,41 @@ $(function () {
                 });
             }
         });
+    }
+
+    // Carga dinámica del tipo de identificación según el tipo de persona
+    function configurarTipoPersona() {
+        var $tipoPersona = $('#campo_tipoPersona');
+        var $tipoIdentificacion = $('#campo_tipoIdentificacion');
+
+        function poblarTipoIdentificacion() {
+            var persona = parseInt($tipoPersona.val(), 10);
+            var items = [];
+
+            if (persona === 0 || persona === 1) {
+                items = $.grep(tiposDocumentoCache || [], function (item) {
+                    var cod = parseInt(item.VALUE, 10);
+                    if (persona === 1) {
+                        // Jurídica: tdid_codi 4 y 5
+                        return cod >= 4 && cod <= 5;
+                    }
+                    // Natural: tdid_codi 0 a 3
+                    return cod >= 0 && cod <= 3;
+                });
+            }
+
+            if (items.length > 0) {
+                poblarSelect('campo_tipoIdentificacion', items, 'Seleccione...');
+                $tipoIdentificacion.prop('disabled', false);
+            } else {
+                $tipoIdentificacion.html('<option value="-1">Seleccione...</option>').val('-1').prop('disabled', true);
+            }
+            $tipoIdentificacion.removeClass('is-valid is-invalid').removeAttr('aria-invalid');
+            $('#error_tipoIdentificacion').text('');
+        }
+
+        $tipoPersona.on('change', poblarTipoIdentificacion);
+        poblarTipoIdentificacion();
     }
 
     // Carga categorías y parámetros de la sección Petición desde getParamsCategoria
@@ -710,6 +753,7 @@ $(function () {
     // ============================================
     configurarCargaArchivos();
     configurarCamposPeticion();
+    configurarTipoPersona();
     configurarSelectsUbicacion();
     configurarValidacionNumeroIdentificacion();
     cargarSelects();

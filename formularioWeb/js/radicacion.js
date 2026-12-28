@@ -57,6 +57,7 @@ $(function () {
     function configurarValidaciones() {
         var campos = [
             'campo_nombre',
+            'campo_tipoPersona',
             'campo_tipoIdentificacion',
             'campo_numeroIdentificacion',
             'campo_genero',
@@ -249,12 +250,13 @@ $(function () {
         if (!esAnonimo) {
             camposObligatorios.unshift(
                 'campo_nombre',
+                'campo_tipoPersona',
                 'campo_tipoIdentificacion',
                 'campo_numeroIdentificacion',
                 'campo_medioRespuesta'
             );
-            // Género es obligatorio solo cuando el tipo de identificación es Natural (0)
-            if ($('#campo_tipoIdentificacion').val() === '0') {
+            // Género es obligatorio solo cuando el tipo de persona es Natural (0)
+            if ($('#campo_tipoPersona').val() === '0') {
                 camposObligatorios.push('campo_genero');
             }
         } else {
