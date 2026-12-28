@@ -1,0 +1,28 @@
+# ============================================
+# URLs limpias — Ventanilla de Radicación Virtual
+# ============================================
+RewriteEngine On
+RewriteBase /formularioWeb/
+
+# URL limpia para formulario principal
+# /formularioWeb/ → radicacionWeb.php (rewrite interno, URL no cambia)
+RewriteRule ^$ radicacionWeb.php [L]
+
+# URL limpia para sección de consulta
+# /formularioWeb/consulta → radicacionWeb.php?consulta=1
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^consulta$ radicacionWeb.php?consulta=1 [L,QSA]
+
+# URL limpia para documentos (imagen principal y respuesta)
+# /formularioWeb/documento/202617000000012/imagen
+# /formularioWeb/documento/202617000000012/respuesta
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^documento/(\d{15})/(imagen|respuesta)$ ajax/descargar_archivo.php?radicado=$1&tipo=$2 [L,QSA]
+
+# URL limpia para anexos
+# /formularioWeb/documento/202617000000012/anexo/CODIGO
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^documento/(\d{15})/anexo/([A-Za-z0-9]+)$ ajax/descargar_archivo.php?radicado=$1&tipo=anexo&codigo=$2 [L,QSA]
