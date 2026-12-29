@@ -257,7 +257,7 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                             <div class="alert alert-info border-0 bg-light-info mb-4">
                                 <p class="mb-0">
                                     <i class="fas fa-info-circle me-1"></i>
-                                    Ingrese el número de radicado y el código de verificación para consultar el estado de su petición.
+                                    Ingrese el número de radicado y el código de verificación para consultar el estado de su petición. Si no cuenta con el código de verificación, haga clic en Consultar y le llegará el código al correo electrónico registrado al momento de crear el radicado.
                                 </p>
                             </div>
                             <form id="formConsulta" novalidate>
@@ -267,24 +267,28 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
                                             Número de radicado <span class="text-danger">*</span>
                                         </label>
                                         <input type="text" class="form-control" id="campo_busqueda" name="busqueda"
-                                               maxlength="15" required tabindex="1"
-                                               placeholder="Ingrese los 15 dígitos del radicado"
-                                               data-error="El número de radicado debe tener exactamente 15 dígitos numéricos">
+                                               maxlength="20" required tabindex="1"
+                                               placeholder="Ej: 1-2026-000045"
+                                               data-error="Ingrese un número de radicado válido (ej: 1-2026-000045)">
                                         <div class="invalid-feedback" id="error_busqueda"></div>
-                                        <div class="form-text">Ingrese los 15 dígitos numéricos del radicado sin espacios ni guiones.</div>
+                                        <div class="form-text">Ingrese el número de radicado (Alfresco), por ejemplo: 1-2026-000045.</div>
                                     </div>
                                 </div>
                                 <div class="row mb-3">
                                     <div class="col-12">
                                         <label for="campo_codigoVerificacion" class="form-label fw-semibold">
-                                            Código de verificación del radicado <span class="text-danger">*</span>
+                                            Código de verificación del radicado
                                         </label>
                                         <input type="text" class="form-control" id="campo_codigoVerificacion" name="codigoVerificacion"
-                                               maxlength="5" required tabindex="2"
+                                               maxlength="5" tabindex="2"
                                                placeholder="Ej: A1b2C"
                                                data-error="El código de verificación debe tener exactamente 5 caracteres alfanuméricos">
                                         <div class="invalid-feedback" id="error_codigoVerificacion"></div>
                                         <div class="form-text">5 caracteres alfanuméricos proporcionados al momento de la radicación.</div>
+                                        <div class="form-text text-primary mt-1">
+                                            <i class="fas fa-info-circle me-1"></i>
+                                            Si no cuenta con el código de verificación, haga clic en Consultar y le llegará el código al correo electrónico registrado al momento de crear el radicado.
+                                        </div>
                                     </div>
                                 </div>
                                 <div class="row mb-3">

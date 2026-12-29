@@ -42,30 +42,32 @@ $(function () {
     function validar() {
         var esValido = true;
 
-        // Validar numero de radicado: exactamente 15 digitos numericos
+        // Validar numero de radicado (num_alfresco): formato X-YYYY-NNNNNN
         var valorBusqueda = $campoBusqueda.val().trim();
         if (!valorBusqueda) {
-            mostrarErrorCampo($campoBusqueda, 'error_busqueda', 'El numero de radicado es requerido');
+            mostrarErrorCampo($campoBusqueda, 'error_busqueda', 'El número de radicado es requerido');
             esValido = false;
-        } else if (!/^\d{15}$/.test(valorBusqueda)) {
-            mostrarErrorCampo($campoBusqueda, 'error_busqueda', 'El numero de radicado debe tener exactamente 15 digitos numericos');
+        } else if (!/^\d{1,3}-\d{4}-\d{6}$/.test(valorBusqueda)) {
+            mostrarErrorCampo($campoBusqueda, 'error_busqueda', 'Ingrese un número de radicado válido (ej: 1-2026-000045)');
             esValido = false;
         } else {
             limpiarErrorCampo($campoBusqueda, 'error_busqueda');
         }
 
-        // Validar codigo de verificacion: exactamente 5 caracteres alfanumericos
+        // Codigo de verificacion: opcional; si se ingresa debe tener 5 caracteres alfanumericos
         var valorCodigo = $campoCodigoVerificacion.val().trim();
         $campoCodigoVerificacion.val(valorCodigo);
 
-        if (!valorCodigo) {
-            mostrarErrorCampo($campoCodigoVerificacion, 'error_codigoVerificacion', 'El codigo de verificacion es requerido');
-            esValido = false;
-        } else if (!/^[A-Za-z0-9]{5}$/.test(valorCodigo)) {
-            mostrarErrorCampo($campoCodigoVerificacion, 'error_codigoVerificacion', 'El codigo de verificacion debe tener exactamente 5 caracteres alfanumericos');
-            esValido = false;
+        if (valorCodigo) {
+            if (!/^[A-Za-z0-9]{5}$/.test(valorCodigo)) {
+                mostrarErrorCampo($campoCodigoVerificacion, 'error_codigoVerificacion', 'El código de verificación debe tener exactamente 5 caracteres alfanuméricos');
+                esValido = false;
+            } else {
+                limpiarErrorCampo($campoCodigoVerificacion, 'error_codigoVerificacion');
+            }
         } else {
-            limpiarErrorCampo($campoCodigoVerificacion, 'error_codigoVerificacion');
+            $campoCodigoVerificacion.removeClass('is-invalid is-valid').removeAttr('aria-invalid');
+            $('#error_codigoVerificacion').text('');
         }
 
         if (!esValido) {
@@ -102,9 +104,13 @@ $(function () {
                 var objDatos = (typeof response === 'string') ? JSON.parse(response) : response;
                 habilitarBotonConsulta();
                 if (!objDatos.error) {
-                    mostrarResultado(objDatos.data);
+                    if (objDatos.codigoEnviado) {
+                        mostrarMensajeCodigoEnviado(objDatos.mensaje);
+                    } else if (objDatos.data) {
+                        mostrarResultado(objDatos.data);
+                    }
                 } else {
-                    mostrarResultadoNoEncontrado(busqueda, objDatos.mensaje);
+                    mostrarResultadoNoEncontrado(busqueda, objDatos.mensaje, objDatos.titulo);
                 }
             },
             error: function (xhr, status, error) {
@@ -194,7 +200,8 @@ $(function () {
 
         /* Botón imagen principal */
         if (data.rutaImagen) {
-            var urlImagen = 'documento/' + data.radicado + '/imagen';
+            var radicadoUrl = data.radiNumeRadi || data.radicado;
+            var urlImagen = 'documento/' + radicadoUrl + '/imagen';
             html += '<a href="' + urlImagen + '" target="_blank" class="btn btn-outline-primary btn-sm me-2 mb-2">';
             html += '<i class="fas fa-file-pdf me-1"></i> Ver documento principal';
             html += '</a>';
@@ -207,7 +214,7 @@ $(function () {
             html += '<div class="list-group list-group-flush">';
             for (var i = 0; i < data.anexos.length; i++) {
                 var anexo = data.anexos[i];
-                var urlAnexo = 'documento/' + data.radicado + '/anexo/' + Frontend.escaparHtml(anexo.codigo);
+                var urlAnexo = 'documento/' + (data.radiNumeRadi || data.radicado) + '/anexo/' + Frontend.escaparHtml(anexo.codigo);
                 var nombreMostrar = Frontend.escaparHtml(anexo.descripcion || anexo.nombre);
                 var tamano = anexo.tamano ? ' (' + Frontend.escaparHtml(anexo.tamano) + ' bytes)' : '';
                 html += '<a href="' + urlAnexo + '" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">';
@@ -233,7 +240,7 @@ $(function () {
             html += '<div class="col-md-12">';
             html += '<hr class="my-3">';
             html += '<p class="mb-2 fw-bold"><i class="fas fa-reply-all me-1"></i> Respuesta</p>';
-            var urlRespuesta = 'documento/' + data.radicado + '/respuesta';
+            var urlRespuesta = 'documento/' + (data.radiNumeRadi || data.radicado) + '/respuesta';
             html += '<a href="' + urlRespuesta + '" target="_blank" class="btn btn-success btn-sm mb-2">';
             html += '<i class="fas fa-file-pdf me-1"></i> Descargar respuesta';
             html += '</a>';
@@ -258,19 +265,34 @@ $(function () {
         $resultadoConsulta.html(html).removeClass('d-none').hide().fadeIn(300);
     }
 
-    function mostrarResultadoNoEncontrado(busqueda, mensaje) {
+    function mostrarResultadoNoEncontrado(busqueda, mensaje, titulo) {
         if (!$resultadoConsulta.length) return;
 
-        var mensajeDetallado = mensaje || 'Verifique el numero y el codigo de verificacion, o contacte a ';
+        var tituloMostrar = titulo || 'No se pudo realizar la consulta';
+        var mensajeDetallado = mensaje || 'Verifique el número de radicado y el código de verificación, o contacte a ';
 
         var html = '<div class="alert alert-warning">';
         html += '<h6 class="alert-heading fw-bold">';
-        html += '<i class="fas fa-exclamation-triangle me-1"></i> Radicado no encontrado';
+        html += '<i class="fas fa-exclamation-triangle me-1"></i> ' + Frontend.escaparHtml(tituloMostrar);
         html += '</h6>';
         html += '<p class="mb-2">' + Frontend.escaparHtml(mensajeDetallado) + '</p>';
         html += '<p class="mb-0 small">Si necesita ayuda, contacte a ';
         html += '<a href="mailto:noreply@iuipc.edu.co" class="fw-semibold">noreply@iuipc.edu.co</a>';
         html += '</p>';
+        html += '</div>';
+
+        $resultadoConsulta.html(html).removeClass('d-none').hide().fadeIn(300);
+    }
+
+    function mostrarMensajeCodigoEnviado(mensaje) {
+        if (!$resultadoConsulta.length) return;
+
+        var texto = mensaje || 'El código de verificación fue enviado al correo electrónico registrado.';
+        var html = '<div class="alert alert-success">';
+        html += '<h6 class="alert-heading fw-bold">';
+        html += '<i class="fas fa-paper-plane me-1"></i> Código enviado';
+        html += '</h6>';
+        html += '<p class="mb-0">' + Frontend.escaparHtml(texto) + '</p>';
         html += '</div>';
 
         $resultadoConsulta.html(html).removeClass('d-none').hide().fadeIn(300);
@@ -300,6 +322,7 @@ $(function () {
         mostrarCargaConsulta: mostrarCargaConsulta,
         mostrarResultado: mostrarResultado,
         mostrarResultadoNoEncontrado: mostrarResultadoNoEncontrado,
+        mostrarMensajeCodigoEnviado: mostrarMensajeCodigoEnviado,
         habilitarBotonConsulta: habilitarBotonConsulta
     };
 

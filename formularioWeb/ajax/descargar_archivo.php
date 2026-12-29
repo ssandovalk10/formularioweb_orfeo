@@ -1,184 +1,84 @@
 <?php
 /**
- * Endpoint para visualizar/descargar archivos (imagen principal o anexos).
- * Sigue el patrón de linkArchivo.php del proyecto Orfeo.
+ * Proxy AJAX para visualizar/descargar archivos (imagen principal, anexos o respuesta).
+ * Consume el endpoint REST /ventanillaWeb/api/descargarArchivo de new-argo.
  *
  * Parámetros GET:
- *   - radicado: número de radicado (15 dígitos)
+ *   - radicado: número de radicado (15 dígitos radi_nume_radi)
  *   - tipo: 'imagen' (PDF principal), 'anexo' (archivo adjunto) o 'respuesta' (PDF respuesta vinculada)
  *   - codigo: código del anexo (requerido si tipo='anexo')
  *
  * @package formularioWeb/ajax
  */
 
-$ruta_raiz = "../..";
-include_once "$ruta_raiz/include/db/ConnectionHandler.php";
-require_once "../models/ConsultaWeb.class.php";
+require_once __DIR__ . '/argo_api.php';
 
 try {
-    $modelo = new ConsultaWeb();
-
     $radicado = trim($_GET['radicado'] ?? '');
     $tipo = trim($_GET['tipo'] ?? '');
     $codigo = trim($_GET['codigo'] ?? '');
 
-    /* =============================================
-     * VALIDACIONES DE ENTRADA
-     * ============================================= */
-
     if (!preg_match('/^\d{15}$/', $radicado)) {
         throw new Exception("Numero de radicado invalido.");
     }
-
-    if (!in_array($tipo, ['imagen', 'anexo', 'respuesta'])) {
+    if (!in_array($tipo, ['imagen', 'anexo', 'respuesta'], true)) {
         throw new Exception("Tipo de archivo no valido.");
     }
-
-    if ($tipo === 'anexo' && empty($codigo)) {
+    if ($tipo === 'anexo' && $codigo === '') {
         throw new Exception("Codigo de anexo requerido.");
     }
 
-    /* Verificar que el radicado existe */
-    if (!$modelo->validarRadicadoExiste($radicado)) {
-        throw new Exception("Radicado no encontrado.");
+    $qs = http_build_query([
+        'radi' => $radicado,
+        'tipo' => $tipo,
+        'codigo' => $codigo
+    ]);
+
+    $respuesta = argoApiRequest('GET', '/ventanillaWeb/api/descargarArchivo?' . $qs);
+
+    if ($respuesta['error']) {
+        throw new Exception('Error al conectar con el servicio de descarga: ' . $respuesta['error']);
     }
-
-    /* =============================================
-     * DETERMINAR RUTA DEL ARCHIVO
-     * ============================================= */
-
-    $anio = substr($radicado, 0, 4);
-    $ln = 4; /* digitos de dependencia */
-    $carpetaDependencia = intval(substr($radicado, 4, $ln));
-
-    if ($tipo === 'imagen') {
-        /* Obtener ruta de imagen principal desde RADI_PATH */
-        $rutaRelativa = $modelo->obtenerRutaImagenPrincipal($radicado);
-        if (empty($rutaRelativa)) {
-            throw new Exception("Este radicado no tiene imagen principal asociada.");
+    if ((int)$respuesta['httpCode'] !== 200) {
+        $mensaje = 'No se pudo descargar el archivo.';
+        $json = json_decode($respuesta['body'], true);
+        if (is_array($json) && !empty($json['mensaje'])) {
+            $mensaje = $json['mensaje'];
         }
-
-        /* Seguir patrón de linkArchivo.php: $ruta_raiz/bodega + $pathImagen */
-        $file = "$ruta_raiz/bodega" . $rutaRelativa;
-
-    } elseif ($tipo === 'respuesta') {
-        /* Obtener ruta del PDF de respuesta vinculado */
-        $rutaRelativa = $modelo->obtenerRutaRespuestaVinculada($radicado);
-        if (empty($rutaRelativa)) {
-            throw new Exception("Este radicado no tiene respuesta vinculada.");
-        }
-
-        /* Seguir patrón de linkArchivo.php: $ruta_raiz/bodega + $pathRespuesta */
-        $file = "$ruta_raiz/bodega/" . $rutaRelativa;
-
-    } else {
-        /* Buscar anexo por código */
-        $datosAnexo = $modelo->obtenerDatosAnexo($radicado, $codigo);
-
-        if (!$datosAnexo) {
-            throw new Exception("Anexo no encontrado.");
-        }
-
-        $nombreArchivo = $datosAnexo['ANEX_NOMB_ARCHIVO'];
-
-        /* Seguir patrón de linkArchivo.php: bodega/{año}/{dep}/docs/{archivo} */
-        $file = "$ruta_raiz/bodega/$anio/$carpetaDependencia/docs/" . $nombreArchivo;
+        throw new Exception($mensaje);
     }
 
-    /* =============================================
-     * VERIFICAR QUE EL ARCHIVO EXISTE
-     * ============================================= */
+    $contentType = $respuesta['headers']['content-type'] ?? 'application/octet-stream';
+    $contentDisposition = $respuesta['headers']['content-disposition'] ?? '';
 
-    if (!file_exists($file)) {
-        throw new Exception("El archivo no se encontro en el servidor.");
+    while (ob_get_level() > 0) {
+        ob_end_clean();
     }
 
-    /* =============================================
-     * DETERMINAR TIPO MIME
-     * ============================================= */
-
-    $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-
-    /* Seguir patrón de linkArchivo.php para Content-Type */
-    $contentType = 'application/octet-stream';
-    switch ($extension) {
-        case 'odt':
-            $contentType = 'application/vnd.oasis.opendocument.text';
-            break;
-        case 'doc':
-        case 'docx':
-            $contentType = 'application/msword';
-            break;
-        case 'tif':
-        case 'tiff':
-            $contentType = 'image/TIFF';
-            break;
-        case 'pdf':
-            $contentType = 'application/pdf';
-            break;
-        case 'xls':
-        case 'xlsx':
-        case 'csv':
-        case 'ods':
-            $contentType = 'application/vnd.ms-excel';
-            break;
-        case 'html':
-            $contentType = 'text/html';
-            break;
-        case 'jpg':
-        case 'jpeg':
-            $contentType = 'image/jpeg';
-            break;
-        case 'png':
-            $contentType = 'image/png';
-            break;
-        case 'gif':
-            $contentType = 'image/gif';
-            break;
-    }
-
-    /* =============================================
-     * SERVIR ARCHIVO — Patrón linkArchivo.php
-     * ============================================= */
-
-    header('Content-Description: File Transfer');
     header('Content-Type: ' . $contentType);
-
-    /* inline para pdf y html (visualización en navegador), attachment para el resto */
-    if ($extension === 'pdf' || $extension === 'html') {
-        header('Content-Disposition: inline; filename=' . basename($file));
-    } else {
-        header('Content-Disposition: attachment; filename=' . basename($file));
+    if ($contentDisposition !== '') {
+        header('Content-Disposition: ' . $contentDisposition);
     }
-
-    header('Content-Transfer-Encoding: binary');
-    header('Expires: 0');
+    header('Content-Length: ' . strlen($respuesta['body']));
     header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
     header('Pragma: public');
-    header('Content-Length: ' . filesize($file));
 
-    ob_clean();
-    flush();
-    readfile($file);
+    echo $respuesta['body'];
     exit;
 
-} catch (Exception $e) {
-    /* Retornar error como HTML amigable (patrón linkArchivo.php) */
+} catch (Throwable $e) {
     http_response_code(400);
+    header('Content-Type: text/html; charset=utf-8');
     echo '<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Error - Archivo</title>
-    <link href="' . $ruta_raiz . '/bower_components/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
-<body>
-    <div class="container mt-4">
-        <div class="alert alert-warning alert-dismissible" role="alert">
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            <strong>Atencion!</strong> ' . htmlspecialchars($e->getMessage()) . '
-        </div>
+<body style="font-family: Arial, sans-serif; margin: 30px; color: #333;">
+    <div style="border:1px solid #f5c2c7; background:#f8d7da; color:#842029; padding:16px; border-radius:6px; max-width:600px;">
+        <strong>Atención:</strong> ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . '
     </div>
 </body>
 </html>';
